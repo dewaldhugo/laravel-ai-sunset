@@ -1,0 +1,39 @@
+{
+  "sample_spec": { "litellm_provider": "one of https://docs.litellm.ai/docs/providers", "mode": "one of: chat, embedding" },
+  "claude-haiku-4-5-20251001": {
+    "litellm_provider": "anthropic", "mode": "chat",
+    "input_cost_per_token": 1.0e-6, "output_cost_per_token": 5.0e-6, "cache_read_input_token_cost": 1.0e-7,
+    "supports_vision": true, "max_input_tokens": 200000
+  },
+  "claude-old-20240101": {
+    "litellm_provider": "anthropic", "mode": "chat",
+    "input_cost_per_token": 3.0e-6, "output_cost_per_token": 1.5e-5,
+    "deprecation_date": "2026-12-31"
+  },
+  "gpt-4o": {
+    "litellm_provider": "openai", "mode": "chat",
+    "input_cost_per_token": 2.5e-6, "output_cost_per_token": 1.0e-5, "cache_read_input_token_cost": 1.25e-6,
+    "deprecation_date": "2027-01-14"
+  },
+  "gpt-4o-2024-08-06": {
+    "litellm_provider": "openai", "mode": "chat",
+    "input_cost_per_token": 2.5e-6, "output_cost_per_token": 1.0e-5,
+    "deprecation_date": "2027-02-01"
+  },
+  "gemini/gemini-2.5-pro": {
+    "litellm_provider": "gemini", "mode": "chat",
+    "input_cost_per_token": 1.25e-6, "output_cost_per_token": 1.0e-5,
+    "deprecation_date": "not a date"
+  },
+  "azure/gpt-4o": {
+    "litellm_provider": "azure", "mode": "chat",
+    "input_cost_per_token": 2.5e-6, "output_cost_per_token": 1.0e-5
+  },
+  "text-embedding-3-small": {
+    "litellm_provider": "openai", "mode": "embedding",
+    "input_cost_per_token": 2.0e-8
+  },
+  "dall-e-3": { "litellm_provider": "openai", "mode": "image_generation" },
+  "broken-entry": "this is not an object",
+  "no-provider": { "mode": "chat" }
+}
