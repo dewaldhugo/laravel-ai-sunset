@@ -1,0 +1,59 @@
+{
+    "name": "dewaldhugo/laravel-ai-sunset",
+    "description": "Find out which AI models your laravel/ai app uses, when they retire, and how your real traffic behaves on a replacement.",
+    "keywords": ["laravel", "ai", "llm", "model retirement", "deprecation", "laravel-ai"],
+    "license": "MIT",
+    "homepage": "https://github.com/dewaldhugo/laravel-ai-sunset",
+    "authors": [
+        {
+            "name": "Dewald Hugo"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "illuminate/contracts": "^12.0|^13.0",
+        "illuminate/support": "^12.0|^13.0",
+        "laravel/ai": "^1.4",
+        "spatie/laravel-package-tools": "^1.16"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.18",
+        "orchestra/testbench": "^10.0|^11.0",
+        "pestphp/pest": "^4.0|^5.0",
+        "pestphp/pest-plugin-arch": "^4.0|^5.0",
+        "pestphp/pest-plugin-laravel": "^4.0|^5.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "DewaldHugo\\Sunset\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "DewaldHugo\\Sunset\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/pest",
+        "analyse": "vendor/bin/phpstan analyse --memory-limit=1G",
+        "format": "vendor/bin/pint",
+        "lint": "vendor/bin/pint --test"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "phpstan/extension-installer": true
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "DewaldHugo\\Sunset\\SunsetServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
