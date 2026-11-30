@@ -56,7 +56,7 @@ it('is honest about what a static scan cannot see', function (): void {
         ->expectsOutputToContain('cannot be read from the code')
         ->expectsOutputToContain('2 call(s) to non-text features')
         ->expectsOutputToContain('built at runtime, read from a database, or passed through variables')
-        ->expectsOutputToContain('planned for a later release')
+        ->expectsOutputToContain('To see the models your app really uses, run: php artisan sunset:usage')
         ->assertExitCode(0);
 });
 

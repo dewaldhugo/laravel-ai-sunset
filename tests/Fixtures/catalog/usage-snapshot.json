@@ -1,0 +1,10 @@
+{
+  "_meta": {"note": "A small, fixed catalog for the usage tests. Dates are chosen for the frozen date 2026-11-28."},
+  "models": {
+    "claude-3-haiku-20240307": {"litellm_provider": "anthropic", "mode": "chat", "input_cost_per_token": 2.5e-7, "output_cost_per_token": 1.25e-6, "deprecation_date": "2026-11-01"},
+    "claude-haiku-4-5-20251001": {"litellm_provider": "anthropic", "mode": "chat", "input_cost_per_token": 1.0e-6, "output_cost_per_token": 5.0e-6},
+    "gemini/gemini-2.5-pro": {"litellm_provider": "gemini", "mode": "chat", "input_cost_per_token": 1.25e-6, "output_cost_per_token": 1.0e-5, "deprecation_date": "2026-12-01"},
+    "gpt-4o-2024-05-13": {"litellm_provider": "openai", "mode": "chat", "input_cost_per_token": 5.0e-6, "output_cost_per_token": 1.5e-5, "deprecation_date": "2026-12-20"},
+    "gpt-4o-2024-08-06": {"litellm_provider": "openai", "mode": "chat", "input_cost_per_token": 2.5e-6, "output_cost_per_token": 1.0e-5, "deprecation_date": "2027-02-01"}
+  }
+}
