@@ -7,6 +7,7 @@ namespace DewaldHugo\Sunset\Tests;
 use DewaldHugo\Sunset\SunsetServiceProvider;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Http;
+use Laravel\Ai\AiServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
 /**
@@ -30,7 +31,7 @@ abstract class TestCase extends Orchestra
      */
     protected function getPackageProviders($app): array
     {
-        return [SunsetServiceProvider::class];
+        return [AiServiceProvider::class, SunsetServiceProvider::class];
     }
 
     /**
