@@ -1,0 +1,79 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Use the database connection chosen in config/sunset.php (capture.connection).
+     */
+    public function getConnection(): ?string
+    {
+        $connection = config('sunset.capture.connection');
+
+        return is_string($connection) ? $connection : null;
+    }
+
+    /**
+     * Captured requests are only saved when capture is turned on (capture.sample_rate above 0).
+     * Every column that holds request content is encrypted by the package before it is saved,
+     * and the content is redacted before it is encrypted.
+     */
+    public function up(): void
+    {
+        $schema = Schema::connection($this->getConnection());
+
+        $schema->create('sunset_captures', function (Blueprint $table): void {
+            $table->ulid('id')->primary();
+            $table->string('invocation_id', 64)->index();
+            $table->string('parent_invocation_id', 64)->nullable();
+            $table->string('agent', 255);
+            $table->string('provider', 64);
+            $table->string('model', 255);
+            $table->string('resolved_model', 255)->nullable();
+            $table->dateTime('captured_at')->index();
+            $table->char('subject_hash', 64)->nullable()->index();
+            $table->unsignedInteger('latency_ms')->default(0);
+            $table->unsignedInteger('input_tokens')->default(0);
+            $table->unsignedInteger('output_tokens')->default(0);
+            $table->unsignedInteger('cache_read_tokens')->nullable();
+            $table->unsignedSmallInteger('tool_call_count')->default(0);
+            $table->boolean('has_structured_output')->default(false);
+            $table->boolean('truncated')->default(false);
+            $table->unsignedInteger('redaction_count')->default(0);
+            $table->string('instructions_source', 16)->default('none');
+            $table->unsignedTinyInteger('schema_version')->default(1);
+
+            // Encrypted content. These columns hold ciphertext.
+            $table->longText('instructions')->nullable();
+            $table->longText('messages')->nullable();
+            $table->longText('tools')->nullable();
+            $table->longText('tool_calls')->nullable();
+            $table->longText('output_schema')->nullable();
+            $table->longText('response')->nullable();
+
+            $table->index(['agent', 'captured_at']);
+        });
+
+        // Counts of requests that were picked for capture but not saved, and why. No content.
+        $schema->create('sunset_capture_skips', function (Blueprint $table): void {
+            $table->id();
+            $table->char('key_hash', 40)->unique();
+            $table->date('day')->index();
+            $table->string('agent', 255);
+            $table->string('reason', 32);
+            $table->unsignedBigInteger('skipped')->default(0);
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        $schema = Schema::connection($this->getConnection());
+
+        $schema->dropIfExists('sunset_capture_skips');
+        $schema->dropIfExists('sunset_captures');
+    }
+};

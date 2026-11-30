@@ -191,6 +191,6 @@ The SDK fires its events when you use `Agent::fake()`, so usage is counted in yo
 - Only text agents are tracked. Calls to embeddings, images, audio and similar features do not fire the events that Sunset listens to.
 - Queue workers and the web app must write to the same database for the counts to add up.
 - Days are UTC days.
-- Usage rows are not pruned yet. A pruning command that also deletes rows past a retention period arrives in a later release.
+- Usage rows are deleted by `php artisan sunset:prune` once they are older than `usage.retention_days` (default 400). It is not scheduled for you: add `Schedule::command('sunset:prune')->daily();` to your scheduler.
 - The write path is plain SQL (`UPDATE`, `INSERT`, and the query builder's `incrementEach`), with no database-specific syntax. It is tested on SQLite in the main test run, and on MySQL 8 and Postgres 16 by a separate CI job (`database.yml`).
 - Deferred writes after a failed **console command** or **queue job** rely on Laravel's own handlers, which honour `always()`. They are checked by reading the framework source. They are not covered by a test, because Laravel's test harness does not fire those handlers. Failed HTTP requests are covered by tests.

@@ -4,18 +4,35 @@ declare(strict_types=1);
 
 namespace DewaldHugo\Sunset;
 
+use DewaldHugo\Sunset\Capture\CaptureKeys;
+use DewaldHugo\Sunset\Capture\CaptureListener;
+use DewaldHugo\Sunset\Capture\CaptureRecorder;
+use DewaldHugo\Sunset\Capture\CaptureState;
+use DewaldHugo\Sunset\Capture\CaptureTable;
+use DewaldHugo\Sunset\Capture\Sampler;
+use DewaldHugo\Sunset\Capture\SkipRecorder;
+use DewaldHugo\Sunset\Capture\SkipTable;
+use DewaldHugo\Sunset\Capture\SnapshotBuilder;
+use DewaldHugo\Sunset\Capture\Truncator;
 use DewaldHugo\Sunset\Catalog\ChainCatalog;
 use DewaldHugo\Sunset\Catalog\ConfigOverrideCatalog;
 use DewaldHugo\Sunset\Catalog\LiteLlmCatalog;
 use DewaldHugo\Sunset\Catalog\LiteLlmMapper;
 use DewaldHugo\Sunset\Catalog\ModelIdNormalizer;
 use DewaldHugo\Sunset\Catalog\ProviderMap;
+use DewaldHugo\Sunset\Console\CapturesCommand;
 use DewaldHugo\Sunset\Console\FlushUsageCommand;
+use DewaldHugo\Sunset\Console\ForgetCommand;
+use DewaldHugo\Sunset\Console\PruneCommand;
 use DewaldHugo\Sunset\Console\RefreshCatalogCommand;
 use DewaldHugo\Sunset\Console\ScanCommand;
 use DewaldHugo\Sunset\Console\UsageCommand;
 use DewaldHugo\Sunset\Contracts\CatalogSource;
+use DewaldHugo\Sunset\Contracts\Redactor;
+use DewaldHugo\Sunset\Exceptions\CaptureException;
 use DewaldHugo\Sunset\Exceptions\CatalogException;
+use DewaldHugo\Sunset\Redaction\RedactionPipeline;
+use DewaldHugo\Sunset\Support\WarnOnce;
 use DewaldHugo\Sunset\Usage\BufferedUsageWriter;
 use DewaldHugo\Sunset\Usage\DirectUsageWriter;
 use DewaldHugo\Sunset\Usage\ModelNotFoundClassifier;
@@ -30,6 +47,9 @@ use Laravel\Ai\Events\AgentFailed;
 use Laravel\Ai\Events\AgentFailedOver;
 use Laravel\Ai\Events\AgentPrompted;
 use Laravel\Ai\Events\AgentStreamed;
+use Laravel\Ai\Events\PromptingAgent;
+use Laravel\Ai\Events\StartingStep;
+use Laravel\Ai\Events\StreamingAgent;
 use Psr\Log\LoggerInterface;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -44,8 +64,16 @@ class SunsetServiceProvider extends PackageServiceProvider
         $package
             ->name('sunset')
             ->hasConfigFile()
-            ->hasMigration('create_sunset_model_usage_table')
-            ->hasCommands([RefreshCatalogCommand::class, ScanCommand::class, UsageCommand::class, FlushUsageCommand::class]);
+            ->hasMigrations(['create_sunset_model_usage_table', 'create_sunset_captures_table'])
+            ->hasCommands([
+                RefreshCatalogCommand::class,
+                ScanCommand::class,
+                UsageCommand::class,
+                FlushUsageCommand::class,
+                PruneCommand::class,
+                CapturesCommand::class,
+                ForgetCommand::class,
+            ]);
     }
 
     public function packageBooted(): void
@@ -55,10 +83,20 @@ class SunsetServiceProvider extends PackageServiceProvider
         Event::listen(AgentStreamed::class, [UsageListener::class, 'handleCompleted']);
         Event::listen(AgentFailed::class, [UsageListener::class, 'handleFailed']);
         Event::listen(AgentFailedOver::class, [UsageListener::class, 'handleFailedOver']);
+
+        // Capture. PromptingAgent and StreamingAgent, and AgentPrompted and AgentStreamed, are separate classes.
+        Event::listen(PromptingAgent::class, [CaptureListener::class, 'handleStarting']);
+        Event::listen(StreamingAgent::class, [CaptureListener::class, 'handleStarting']);
+        Event::listen(StartingStep::class, [CaptureListener::class, 'handleStep']);
+        Event::listen(AgentPrompted::class, [CaptureListener::class, 'handleCompleted']);
+        Event::listen(AgentStreamed::class, [CaptureListener::class, 'handleCompleted']);
+        Event::listen(AgentFailed::class, [CaptureListener::class, 'handleFailed']);
     }
 
     public function packageRegistered(): void
     {
+        $this->registerCapture();
+
         $this->app->singleton(UsageTable::class);
         $this->app->singleton(ModelNotFoundClassifier::class);
         $this->app->singleton(DirectUsageWriter::class);
@@ -91,6 +129,46 @@ class SunsetServiceProvider extends PackageServiceProvider
         ));
 
         $this->app->alias(ChainCatalog::class, CatalogSource::class);
+    }
+
+    /**
+     * Register the services of capture.
+     *
+     * CaptureState is SCOPED: Laravel makes a new one for each request (also under Octane) and for each queue job.
+     * Nothing long-lived may keep it. The listener asks the container for it every time.
+     */
+    private function registerCapture(): void
+    {
+        $this->app->singleton(WarnOnce::class);
+        $this->app->singleton(CaptureKeys::class);
+        $this->app->singleton(CaptureTable::class);
+        $this->app->singleton(SkipTable::class);
+        $this->app->singleton(SkipRecorder::class);
+        $this->app->singleton(Truncator::class);
+        $this->app->singleton(SnapshotBuilder::class);
+        $this->app->singleton(Sampler::class);
+        $this->app->singleton(CaptureRecorder::class);
+        $this->app->singleton(CaptureListener::class);
+        $this->app->singleton(Sunset::class);
+        $this->app->scoped(CaptureState::class);
+
+        $this->app->singleton(RedactionPipeline::class, function (Application $app): RedactionPipeline {
+            $redactors = [];
+
+            foreach ((array) config('sunset.capture.redactors', []) as $class) {
+                $redactor = is_string($class) ? $app->make($class) : null;
+
+                if (! $redactor instanceof Redactor) {
+                    throw new CaptureException('sunset.capture.redactors may only contain names of classes that implement '.Redactor::class.'.');
+                }
+
+                $redactors[] = $redactor;
+            }
+
+            $keys = array_values(array_filter((array) config('sunset.capture.redact_keys', []), 'is_string'));
+
+            return new RedactionPipeline($redactors, $keys);
+        });
     }
 
     /**

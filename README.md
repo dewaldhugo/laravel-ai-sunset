@@ -50,9 +50,12 @@ The step fails (exit code 1) if any model in your code is retired, or retires wi
 | `php artisan sunset:scan` | Finds the models your code and config use, and shows when each retires. See [docs/scan.md](docs/scan.md). |
 | `php artisan sunset:usage` | Shows the models your app really called, with request counts and retirement dates. Needs the migration. See [docs/usage.md](docs/usage.md). |
 | `php artisan sunset:usage:flush` | Writes buffered usage counts to the database (buffered mode only). |
+| `php artisan sunset:captures` | Shows what capture has stored and skipped, and prints one capture in full. See [docs/capture.md](docs/capture.md). |
+| `php artisan sunset:prune` | Deletes old captures and old usage rows. Add it to your scheduler. |
+| `php artisan sunset:forget {userId}` | Deletes every capture that belongs to one user. |
 | `php artisan sunset:catalog:refresh` | Downloads the latest retirement and price list. See [docs/catalog.md](docs/catalog.md). |
 
-More commands (capture, replay and reports) are planned. See the [changelog](CHANGELOG.md) for what each release adds.
+More commands (replay and reports) are planned. See the [changelog](CHANGELOG.md) for what each release adds.
 
 ## How it knows the dates
 
@@ -65,23 +68,55 @@ If a model id is unclear, for example `gpt-4o` when several dated versions exist
 
 ## Privacy
 
-What Sunset does in this release:
+Sunset has three modes. This is exactly what each one stores.
+
+| | Scan | Usage tracking | Capture |
+| --- | --- | --- | --- |
+| **Turned on** | When you run the command | On by default, but it writes nothing until you run its migration | **Off.** You turn it on with `SUNSET_CAPTURE_SAMPLE_RATE` |
+| **Stores in your database** | Nothing | One row per day, model and agent class, with counts | A sample of requests (see below) |
+| **Prompts, responses, user data** | Never stored | Never stored | Stored, **redacted and encrypted**, for a short time |
+| **Sends data anywhere** | No | No | No |
+
+### Scan
+
+Reads your PHP files and `config/ai.php` as text, on your machine. It does not run your code and sends nothing anywhere. The only network request is described under "Network" below.
+
+### Usage tracking
+
+Stores the day, provider, model, agent class and counts. It never stores prompts, responses, user ids or anything else about a request. Turn it off with `SUNSET_USAGE_ENABLED=false`. See [docs/usage.md](docs/usage.md).
+
+### Capture
+
+Capture saves a **sample** of real requests, so they can be replayed on another model later. It is off until you set a sample rate above 0. For each captured request it stores:
+
+- The instructions, the messages, the tool definitions, the tool calls and their results, the output schema and the response.
+- The agent, provider, model, token counts and run time, in plain text.
+- A keyed hash of the signed-in user (never the user id), so you can delete a user's captures with `sunset:forget`.
+
+How it is protected:
+
+- **Redacted** before it is saved: email addresses, phone numbers, payment cards, IBANs, South African ID numbers, and API keys, tokens and passwords are replaced with placeholders. Values under keys such as `password` are always replaced.
+- **Cut** to a size limit after redaction.
+- **Encrypted** with your `APP_KEY`, or with a separate `SUNSET_CAPTURE_KEY` if you set one.
+- **Kept short**: 14 days by default. `sunset:prune` deletes older captures.
+- **Never stored:** attachments, the model's reasoning, raw provider responses.
+- Requests with attachments are not captured at all. Agents with `#[WithoutCapture]`, and code inside `Sunset::withoutCapture()`, are never captured.
+
+**What redaction cannot find:** names, addresses and personal details written in plain words. Read [docs/redaction.md](docs/redaction.md) and look at real captures with `php artisan sunset:captures --show=ID` before you turn capture on for agents that handle personal data. See [docs/capture.md](docs/capture.md).
+
+### Network
 
 | Question | Answer |
 | --- | --- |
-| Does it store prompts, responses or user data? | No. |
-| What does `sunset:scan` read? | Your PHP files and `config/ai.php`, as text, on your machine. It does not run your code, and it sends nothing anywhere. |
 | Does it make network requests? | One kind only: a plain `GET` of LiteLLM's public JSON file from `raw.githubusercontent.com`. It sends no data about your app. |
 | Can I turn that request off? | Yes. Set `SUNSET_CATALOG_FETCH=false`. Sunset then uses only the bundled snapshot. |
-| Does it store anything in my database? | Only if you run the usage migration: one row per day, per model and per agent class, with counts. No prompts, responses, user data, or per-request rows. See [docs/usage.md](docs/usage.md). |
 | Does it contact any Sunset server? | No. No code in this package calls a Sunset service. |
-
-Usage counting is on by default but writes nothing until you run its migration, and you can turn it off with `SUNSET_USAGE_ENABLED=false`. A later release adds optional, opt-in capture of requests for replay. Their privacy details will be listed here when they ship, mode by mode.
-
 ## Documentation
 
 - [The scan](docs/scan.md)
 - [Usage tracking](docs/usage.md)
+- [Capture](docs/capture.md)
+- [Redaction](docs/redaction.md)
 - [The catalog](docs/catalog.md)
 - [Extending Sunset](docs/extending.md)
 - [Changelog](CHANGELOG.md)

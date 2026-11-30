@@ -1,6 +1,13 @@
 <?php
 
 declare(strict_types=1);
+use DewaldHugo\Sunset\Capture\AuthSubjectResolver;
+use DewaldHugo\Sunset\Redaction\Redactors\ApiKeyRedactor;
+use DewaldHugo\Sunset\Redaction\Redactors\CardRedactor;
+use DewaldHugo\Sunset\Redaction\Redactors\EmailRedactor;
+use DewaldHugo\Sunset\Redaction\Redactors\IbanRedactor;
+use DewaldHugo\Sunset\Redaction\Redactors\PhoneRedactor;
+use DewaldHugo\Sunset\Redaction\Redactors\SouthAfricanIdRedactor;
 
 return [
 
@@ -133,6 +140,9 @@ return [
         // write at once. Scripts that never finish through Laravel's kernel need false.
         'defer' => true,
 
+        // How many days of usage rows to keep. `php artisan sunset:prune` deletes older rows.
+        'retention_days' => 400,
+
         'buffer' => [
 
             // The cache store for buffered counters. Null means the default store.
@@ -147,6 +157,106 @@ return [
             // written to the database directly.
             'lock_wait' => 5,
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Capture
+    |--------------------------------------------------------------------------
+    |
+    | Capture saves a small sample of real requests, so they can be replayed on a
+    | different model later. It is OFF until you set a sample rate above 0.
+    |
+    | What is saved: the instructions, the messages, the tool definitions, the tool
+    | calls and their results, the output schema and the response. Before anything is
+    | saved, all of it is redacted (emails, phone numbers, cards, IBANs, South African
+    | ID numbers and keys or passwords are replaced), cut to a size limit, and then
+    | encrypted. Redaction finds patterns only. It does NOT find names, addresses or other
+    | personal details written in plain words. Read `docs/capture.md` before turning this on.
+    |
+    | Setup:
+    |
+    |     php artisan vendor:publish --tag=sunset-migrations
+    |     php artisan migrate
+    |
+    */
+
+    'capture' => [
+
+        // The share of requests to capture, from 0 (none, the default) to 1 (all).
+        'sample_rate' => (float) env('SUNSET_CAPTURE_SAMPLE_RATE', 0),
+
+        // Settings for single agents, by class name. Each entry may have:
+        //   'sample_rate'  The rate for this agent. Use 0 to keep an agent out of capture.
+        //   'max_per_day'  The daily cap for this agent. Null means no cap.
+        // You can also keep an agent out of capture with the #[WithoutCapture] attribute.
+        'agents' => [
+            // App\Ai\Agents\SupportAgent::class => ['sample_rate' => 0.05, 'max_per_day' => 20],
+        ],
+
+        // The most captures for one agent in one UTC day. Null means no limit.
+        // The limit is counted in the cache, and it needs a store that counts atomically and is shared by
+        // every server: Redis, Memcached, the database store or DynamoDB. With any other store (file, array,
+        // null) nothing is captured, and one warning is logged. That is on purpose.
+        'max_per_agent_per_day' => 100,
+
+        // The cache store that holds the daily counters. Null means the default store.
+        'cache_store' => null,
+
+        // Extra cache store classes that count atomically and are shared. Only for custom stores.
+        'atomic_cache_stores' => [],
+
+        // How many days a capture is kept. `php artisan sunset:prune` deletes older ones.
+        'retention_days' => 14,
+
+        // The database connection for the capture tables. Null means the default connection.
+        'connection' => null,
+
+        // Redact and save after the response is sent, so the request is not slowed down.
+        // The save also runs after a failed request. Set to false to save at once.
+        'defer' => true,
+
+        // The size limit of each stored field, in kilobytes. A longer field is cut, after redaction,
+        // and the capture is marked as truncated.
+        'max_field_kb' => 64,
+
+        // A separate key for captured content, instead of APP_KEY. Create one with
+        // `php artisan key:generate --show`. If you change this key and do not move the old one to
+        // `previous_keys`, every existing capture becomes unreadable. That is by design, and it is
+        // also how you destroy captures for good. Null means APP_KEY is used, with APP_PREVIOUS_KEYS.
+        'key' => env('SUNSET_CAPTURE_KEY'),
+
+        // Old capture keys that can still read existing captures. Comma separated in the environment.
+        'previous_keys' => array_values(array_filter(array_map('trim', explode(',', (string) env('SUNSET_CAPTURE_PREVIOUS_KEYS', ''))))),
+
+        // The cipher for the capture key. Null means the cipher of your app.
+        'cipher' => null,
+
+        // Link each capture to the user it was made for, so `php artisan sunset:forget {userId}` can
+        // delete that user's captures. Only a keyed hash of the id is saved, never the id itself.
+        // 'resolver' is a class that implements DewaldHugo\Sunset\Contracts\ResolvesCaptureSubject.
+        // The default resolver uses the signed-in user.
+        'subject' => [
+            'enabled' => true,
+            'resolver' => AuthSubjectResolver::class,
+        ],
+
+        // The redactors, in the order they run. Specific patterns come first, so that a card number is not
+        // taken for a phone number. Add your own classes (they must implement
+        // DewaldHugo\Sunset\Contracts\Redactor). Removing one stops that kind of redaction.
+        'redactors' => [
+            ApiKeyRedactor::class,
+            IbanRedactor::class,
+            SouthAfricanIdRedactor::class,
+            CardRedactor::class,
+            EmailRedactor::class,
+            PhoneRedactor::class,
+        ],
+
+        // A value under a key that contains one of these words is always replaced, whatever it holds.
+        // The match ignores letter case and looks inside the key, so "User_Password" matches "password".
+        // Only text and lists are replaced. Numbers are kept.
+        'redact_keys' => ['password', 'passwd', 'secret', 'token', 'api_key', 'api-key', 'apikey', 'authorization', 'cookie', 'credential', 'private_key'],
     ],
 
     /*
