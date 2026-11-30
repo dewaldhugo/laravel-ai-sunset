@@ -98,7 +98,8 @@ it('never sends a sensitive value to the database', function (): void {
 
     $sent = implode("\n", $statements);
 
-    expect($this->rawCaptures())->toHaveCount(1)->and($sent)->toContain('insert into "sunset_captures"');
+    // Databases quote names differently: "name" on SQLite and Postgres, `name` on MySQL.
+    expect($this->rawCaptures())->toHaveCount(1)->and($sent)->toMatch('/insert into [`"\[]?sunset_captures[`"\]]? /i');
 
     foreach (sensitiveValues() as $kind => $value) {
         expect($sent)->not->toContain($value, "The {$kind} was sent to the database.");

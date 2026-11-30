@@ -102,6 +102,43 @@ describe('with SUNSET_CAPTURE_KEY', function (): void {
             ->and($this->captures()[0]->messages[0]['content'])->toBe('hello from [EMAIL_1]');
     });
 
+    it('keeps every byte of a raw key, also bytes that look like white space at either end', function (string $key): void {
+        useCaptureKey($key);
+
+        expect(strlen($key))->toBe(32)
+            ->and(app(CaptureKeys::class)->hmacKeys()[0])->toBe($key)
+            ->and(app(CaptureKeys::class)->subjectHash(42))->toBe(hash_hmac('sha256', '42', $key));
+
+        captureOnce();
+
+        expect(json_decode((new Encrypter($key, 'aes-256-cbc'))->decryptString($this->rawCaptures()[0]['messages']), true))->not->toBeNull();
+    })->with([
+        'a space at the end' => [str_repeat('k', 31).' '],
+        'a space at the start' => [' '.str_repeat('k', 31)],
+        'a new line at the end' => [str_repeat('k', 31)."\n"],
+        'a tab at the start' => ["\t".str_repeat('k', 31)],
+        'a null byte at the end' => [str_repeat('k', 31)."\0"],
+        'a carriage return and a vertical tab' => ["\r".str_repeat('k', 30)."\x0B"],
+        'white space at both ends' => [" \t".str_repeat('k', 28)."\n\r"],
+    ]);
+
+    it('keeps every byte of any random raw key', function (): void {
+        foreach (range(1, 400) as $round) {
+            $key = random_bytes(32);
+            useCaptureKey($key);
+
+            expect(app(CaptureKeys::class)->hmacKeys()[0])->toBe($key);
+            expect(app(CaptureKeys::class)->encrypter()->decryptString(app(CaptureKeys::class)->encrypter()->encryptString('x')))->toBe('x');
+        }
+    });
+
+    it('still trims white space around a key in the base64 form', function (): void {
+        $raw = random_bytes(32);
+        useCaptureKey("  \n base64:".base64_encode($raw)." \t ");
+
+        expect(app(CaptureKeys::class)->hmacKeys()[0])->toBe($raw);
+    });
+
     it('accepts a key written as raw bytes, without the base64 prefix', function (): void {
         $raw = random_bytes(32);
         useCaptureKey($raw);
