@@ -1,0 +1,45 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Use the database connection chosen in config/sunset.php (usage.connection).
+     */
+    public function getConnection(): ?string
+    {
+        $connection = config('sunset.usage.connection');
+
+        return is_string($connection) ? $connection : null;
+    }
+
+    /**
+     * One row for each day, provider, model, resolved model and agent class.
+     * Requests are counted in the row. There is never one row per request.
+     * No prompt, response or user data is stored.
+     */
+    public function up(): void
+    {
+        Schema::connection($this->getConnection())->create('sunset_model_usage', function (Blueprint $table): void {
+            $table->id();
+            $table->char('key_hash', 40)->unique();
+            $table->date('day')->index();
+            $table->string('provider', 64);
+            $table->string('model', 255);
+            $table->string('resolved_model', 255)->nullable();
+            $table->string('agent', 255)->nullable();
+            $table->unsignedBigInteger('requests')->default(0);
+            $table->unsignedBigInteger('failures')->default(0);
+            $table->unsignedBigInteger('not_found_failures')->default(0);
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::connection($this->getConnection())->dropIfExists('sunset_model_usage');
+    }
+};

@@ -99,6 +99,58 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Usage tracking
+    |--------------------------------------------------------------------------
+    |
+    | Sunset counts how many requests your app makes to each model, per day.
+    | It stores only the day, provider, model, agent class and counts. It never
+    | stores prompts, responses or user data. Run the migration first:
+    |
+    |     php artisan vendor:publish --tag=sunset-migrations
+    |     php artisan migrate
+    |
+    */
+
+    'usage' => [
+
+        // Turn usage tracking on or off. Without the migration, tracking logs one
+        // warning and does nothing, so it never breaks your app.
+        'enabled' => (bool) env('SUNSET_USAGE_ENABLED', true),
+
+        // "direct" writes each count to the database. "buffered" counts in the cache
+        // and writes to the database when you run `php artisan sunset:usage:flush`
+        // (schedule it every minute). Use "buffered" for high-traffic apps, with a
+        // cache store that supports atomic counters and locks, such as Redis.
+        'mode' => env('SUNSET_USAGE_MODE', 'direct'),
+
+        // The database connection for the usage table. Null means the default connection.
+        // A separate connection keeps usage writes out of your own transactions.
+        'connection' => null,
+
+        // In direct mode, write after the response is sent (using Laravel's defer
+        // function) so the request is not slowed down. The write also runs after a
+        // failed request, a failed job or a failed command. Set this to false to
+        // write at once. Scripts that never finish through Laravel's kernel need false.
+        'defer' => true,
+
+        'buffer' => [
+
+            // The cache store for buffered counters. Null means the default store.
+            'store' => null,
+
+            // How long, in seconds, a buffered counter lives. A counter is only used
+            // during one UTC day, so this must be longer than one day plus the time
+            // between flushes. Values below 90000 (25 hours) are raised to 90000.
+            'ttl' => 172800,
+
+            // How long, in seconds, to wait for the buffer lock before the count is
+            // written to the database directly.
+            'lock_wait' => 5,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Cloud (reserved, not active)
     |--------------------------------------------------------------------------
     |
