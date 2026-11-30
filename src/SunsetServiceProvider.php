@@ -11,6 +11,7 @@ use DewaldHugo\Sunset\Catalog\LiteLlmMapper;
 use DewaldHugo\Sunset\Catalog\ModelIdNormalizer;
 use DewaldHugo\Sunset\Catalog\ProviderMap;
 use DewaldHugo\Sunset\Console\RefreshCatalogCommand;
+use DewaldHugo\Sunset\Console\ScanCommand;
 use DewaldHugo\Sunset\Contracts\CatalogSource;
 use DewaldHugo\Sunset\Exceptions\CatalogException;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
@@ -30,7 +31,7 @@ class SunsetServiceProvider extends PackageServiceProvider
         $package
             ->name('sunset')
             ->hasConfigFile()
-            ->hasCommand(RefreshCatalogCommand::class);
+            ->hasCommands([RefreshCatalogCommand::class, ScanCommand::class]);
     }
 
     public function packageRegistered(): void
