@@ -12,7 +12,6 @@ use DewaldHugo\Sunset\Scan\ScanOptions;
 use DewaldHugo\Sunset\Scan\ScanReport;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Artisan;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /**
@@ -196,9 +195,7 @@ class ScanCommand extends Command
         }
 
         $this->line('  - Model names that are built at runtime, read from a database, or passed through variables cannot be found.');
-        $this->line(array_key_exists('sunset:usage', Artisan::all())
-            ? 'To see the models your app really uses, run: php artisan sunset:usage'
-            : 'Runtime tracking, which shows the models your app really uses, is planned for a later release.');
+        $this->line('To see the models your app really uses, run: php artisan sunset:usage');
     }
 
     /**

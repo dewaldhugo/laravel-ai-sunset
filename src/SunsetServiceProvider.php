@@ -10,13 +10,26 @@ use DewaldHugo\Sunset\Catalog\LiteLlmCatalog;
 use DewaldHugo\Sunset\Catalog\LiteLlmMapper;
 use DewaldHugo\Sunset\Catalog\ModelIdNormalizer;
 use DewaldHugo\Sunset\Catalog\ProviderMap;
+use DewaldHugo\Sunset\Console\FlushUsageCommand;
 use DewaldHugo\Sunset\Console\RefreshCatalogCommand;
 use DewaldHugo\Sunset\Console\ScanCommand;
+use DewaldHugo\Sunset\Console\UsageCommand;
 use DewaldHugo\Sunset\Contracts\CatalogSource;
 use DewaldHugo\Sunset\Exceptions\CatalogException;
+use DewaldHugo\Sunset\Usage\BufferedUsageWriter;
+use DewaldHugo\Sunset\Usage\DirectUsageWriter;
+use DewaldHugo\Sunset\Usage\ModelNotFoundClassifier;
+use DewaldHugo\Sunset\Usage\UsageListener;
+use DewaldHugo\Sunset\Usage\UsageTable;
+use DewaldHugo\Sunset\Usage\UsageWriter;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Event;
+use Laravel\Ai\Events\AgentFailed;
+use Laravel\Ai\Events\AgentFailedOver;
+use Laravel\Ai\Events\AgentPrompted;
+use Laravel\Ai\Events\AgentStreamed;
 use Psr\Log\LoggerInterface;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -31,11 +44,31 @@ class SunsetServiceProvider extends PackageServiceProvider
         $package
             ->name('sunset')
             ->hasConfigFile()
-            ->hasCommands([RefreshCatalogCommand::class, ScanCommand::class]);
+            ->hasMigration('create_sunset_model_usage_table')
+            ->hasCommands([RefreshCatalogCommand::class, ScanCommand::class, UsageCommand::class, FlushUsageCommand::class]);
+    }
+
+    public function packageBooted(): void
+    {
+        // AgentStreamed extends AgentPrompted, but Laravel matches events by exact class name, so both are listed.
+        Event::listen(AgentPrompted::class, [UsageListener::class, 'handleCompleted']);
+        Event::listen(AgentStreamed::class, [UsageListener::class, 'handleCompleted']);
+        Event::listen(AgentFailed::class, [UsageListener::class, 'handleFailed']);
+        Event::listen(AgentFailedOver::class, [UsageListener::class, 'handleFailedOver']);
     }
 
     public function packageRegistered(): void
     {
+        $this->app->singleton(UsageTable::class);
+        $this->app->singleton(ModelNotFoundClassifier::class);
+        $this->app->singleton(DirectUsageWriter::class);
+        $this->app->singleton(BufferedUsageWriter::class);
+        $this->app->singleton(UsageListener::class);
+
+        $this->app->singleton(UsageWriter::class, fn (Application $app): UsageWriter => config('sunset.usage.mode') === 'buffered'
+            ? $app->make(BufferedUsageWriter::class)
+            : $app->make(DirectUsageWriter::class));
+
         $this->app->singleton(ProviderMap::class);
         $this->app->singleton(ModelIdNormalizer::class);
         $this->app->singleton(LiteLlmMapper::class);
