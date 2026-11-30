@@ -1,0 +1,17 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 8
+    paths:
+        - src
+        - config
+    tmpDir: build/phpstan
+    checkOctaneCompatibility: true
+    checkModelProperties: true
+    ignoreErrors:
+        # Larastan only allows env() in an app's own config directory. A package's
+        # config file is where env() belongs, so this one file is exempt.
+        -
+            identifier: larastan.noEnvCallsOutsideOfConfig
+            path: config/sunset.php

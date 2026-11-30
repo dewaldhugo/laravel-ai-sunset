@@ -1,0 +1,3 @@
+providers:
+  - Laravel\Ai\AiServiceProvider
+  - DewaldHugo\Sunset\SunsetServiceProvider
