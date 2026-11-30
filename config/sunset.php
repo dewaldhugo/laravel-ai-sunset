@@ -75,6 +75,30 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Scan
+    |--------------------------------------------------------------------------
+    |
+    | Settings for `php artisan sunset:scan`. The scan reads your PHP files as
+    | text. It never runs your code.
+    |
+    */
+
+    'scan' => [
+
+        // The folders to search for agents and calls to the AI SDK. Paths are
+        // relative to your project root. config/ai.php is always read.
+        'paths' => ['app', 'routes', 'database'],
+
+        // Folder names, or paths relative to your project root, to skip.
+        'exclude' => ['vendor', 'node_modules', 'storage', 'tests'],
+
+        // A model that retires within this many days is marked "retiring".
+        // This changes the status label only. The CI gate is the --fail-within option.
+        'warn_within_days' => 30,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Cloud (reserved, not active)
     |--------------------------------------------------------------------------
     |
