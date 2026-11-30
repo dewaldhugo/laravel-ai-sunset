@@ -48,9 +48,11 @@ The step fails (exit code 1) if any model in your code is retired, or retires wi
 | Command | What it does |
 | --- | --- |
 | `php artisan sunset:scan` | Finds the models your code and config use, and shows when each retires. See [docs/scan.md](docs/scan.md). |
+| `php artisan sunset:usage` | Shows the models your app really called, with request counts and retirement dates. Needs the migration. See [docs/usage.md](docs/usage.md). |
+| `php artisan sunset:usage:flush` | Writes buffered usage counts to the database (buffered mode only). |
 | `php artisan sunset:catalog:refresh` | Downloads the latest retirement and price list. See [docs/catalog.md](docs/catalog.md). |
 
-More commands (runtime usage tracking, capture, replay and reports) are planned. See the [changelog](CHANGELOG.md) for what each release adds.
+More commands (capture, replay and reports) are planned. See the [changelog](CHANGELOG.md) for what each release adds.
 
 ## How it knows the dates
 
@@ -67,17 +69,19 @@ What Sunset does in this release:
 
 | Question | Answer |
 | --- | --- |
-| Does it store prompts, responses or user data? | No. Nothing is stored except the cached model list. |
+| Does it store prompts, responses or user data? | No. |
 | What does `sunset:scan` read? | Your PHP files and `config/ai.php`, as text, on your machine. It does not run your code, and it sends nothing anywhere. |
 | Does it make network requests? | One kind only: a plain `GET` of LiteLLM's public JSON file from `raw.githubusercontent.com`. It sends no data about your app. |
 | Can I turn that request off? | Yes. Set `SUNSET_CATALOG_FETCH=false`. Sunset then uses only the bundled snapshot. |
+| Does it store anything in my database? | Only if you run the usage migration: one row per day, per model and per agent class, with counts. No prompts, responses, user data, or per-request rows. See [docs/usage.md](docs/usage.md). |
 | Does it contact any Sunset server? | No. No code in this package calls a Sunset service. |
 
-Later releases add usage counters and optional, opt-in capture of requests for replay. Their privacy details will be listed here when they ship, mode by mode.
+Usage counting is on by default but writes nothing until you run its migration, and you can turn it off with `SUNSET_USAGE_ENABLED=false`. A later release adds optional, opt-in capture of requests for replay. Their privacy details will be listed here when they ship, mode by mode.
 
 ## Documentation
 
 - [The scan](docs/scan.md)
+- [Usage tracking](docs/usage.md)
 - [The catalog](docs/catalog.md)
 - [Extending Sunset](docs/extending.md)
 - [Changelog](CHANGELOG.md)

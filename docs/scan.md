@@ -171,4 +171,4 @@ Be careful to read the footer. A static scan cannot find:
 - On-demand providers built inside `provider()`.
 - Calls to embeddings, images, audio, transcription, reranking and classification. They are counted in the footer, but not checked. The catalog covers text models only.
 
-Runtime tracking, which records the models your app really uses, is planned for a later release.
+To see the models your app really uses, run [`sunset:usage`](usage.md). It is built from real requests, so it also covers names that are built at runtime.
