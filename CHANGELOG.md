@@ -8,6 +8,17 @@ and this package follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Capture: saves a sample of real requests for a later replay. Off until `SUNSET_CAPTURE_SAMPLE_RATE` is above 0. Per-agent rates and daily caps, a fail-closed check of the cache store, and skip counts per agent and reason. See `docs/capture.md`.
+- Redaction pipeline with six validated redactors (API keys and secrets, IBAN, South African ID, payment card, email, phone), deterministic placeholders within one capture, case-insensitive key scrubbing, and JSON-aware redaction. Add your own with `Contracts\Redactor`. See `docs/redaction.md`.
+- Every stored field is redacted first, then cut to `capture.max_field_kb`, then encrypted.
+- Encrypted storage with the app key, or a separate `SUNSET_CAPTURE_KEY` with `SUNSET_CAPTURE_PREVIOUS_KEYS`. Changing the capture key without keeping the old one makes existing captures unreadable, by design.
+- `instructions_source` on each capture says whether the instructions were sent (`AnonymousAgent`), asked for again (`recomputed`), or unavailable (`none`).
+- Opt-outs: the `#[WithoutCapture]` attribute (inherited by child classes), `Sunset::withoutCapture()`, and a per-agent rate of 0.
+- A keyed `subject_hash` (HMAC-SHA256 of the user id) and `sunset:forget {userId}` to delete one user's captures. Attribution is on by default for a signed-in user, and can be changed or turned off.
+- `sunset:captures`: an overview of captures and skipped requests, and `--show=ID` to print one decrypted capture (it asks first in production).
+- `sunset:prune`: deletes old captures, skip counts and usage rows, in batches, with `--dry-run`.
+- `capture` block and `usage.retention_days` in `config/sunset.php`, and the `sunset_captures` and `sunset_capture_skips` tables in a publishable migration.
+- Per-request capture state is a scoped service, bounded in size and age, so it cannot grow under Octane or in queue workers.
 - Usage tracking: counts requests per day, provider, model, resolved model and agent class in one aggregate table (`sunset_model_usage`), never one row per request. No prompt, response or user data is stored. Publish the migration with `php artisan vendor:publish --tag=sunset-migrations`.
 - `sunset:usage`: the models the app really used in the last N days, joined to retirement data, with `--days`, `--by-agent`, `--json` and `--fail-within`. The catalog is asked about the model the provider reported first, because an alias such as `gpt-4o` is ambiguous on its own.
 - Failures are counted too: final failures, attempts that failed over to the next provider, and failures that clearly mean the model is unknown or retired (`not_found_failures`). The classifier is conservative. See `docs/usage.md`.
