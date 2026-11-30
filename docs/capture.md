@@ -134,6 +134,8 @@ php artisan key:generate --show
 
 Then captures are encrypted with that key only. Your app key cannot read them.
 
+A key written as `base64:...` may have spaces around it. A key written without the prefix is used **exactly as written**, byte for byte, and spaces or new lines at its ends are part of the key. Use the `base64:` form.
+
 ### Rotating or removing the capture key
 
 **If you change `SUNSET_CAPTURE_KEY` and do not move the old key to `SUNSET_CAPTURE_PREVIOUS_KEYS`, every existing capture becomes unreadable.** This is by design. It is how a capture key is destroyed: remove the key and the stored content cannot be read by anyone. To rotate without losing captures:

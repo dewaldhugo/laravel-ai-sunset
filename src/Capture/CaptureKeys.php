@@ -153,14 +153,16 @@ class CaptureKeys
             return null;
         }
 
-        $value = trim($value);
+        // A key in the `base64:` form may have stray spaces around it, so that form is trimmed before it is decoded.
+        $trimmed = trim($value);
 
-        if (str_starts_with($value, 'base64:')) {
-            $decoded = base64_decode(substr($value, 7), true);
+        if (str_starts_with($trimmed, 'base64:')) {
+            $decoded = base64_decode(substr($trimmed, 7), true);
 
             return $decoded === false ? null : $decoded;
         }
 
+        // A raw key is exact bytes. A byte that looks like white space (a space, a tab, a new line, a null byte) is part of the key.
         return $value;
     }
 }
